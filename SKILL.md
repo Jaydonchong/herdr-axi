@@ -3,7 +3,7 @@ name: herdr-axi
 description: >-
   Drive Herdr through the herdr-axi CLI, a token-lean wrapper that collapses the herdr discovery
   and dispatch rituals into single calls (home view, kinds, read, dispatch, dispatch-workspace,
-  settle, prompt, pane rename, doctor). Use when herdr-axi is installed and on PATH.
+  settle, prompt, pane read, pane rename, doctor). Use when herdr-axi is installed and on PATH.
   Session operations require HERDR_ENV=1.
 ---
 
@@ -19,6 +19,7 @@ Session operations require a Herdr session (`HERDR_ENV=1`). `herdr-axi kinds` an
 herdr-axi                                                 # home: workspaces, agents, counts, attention line
 herdr-axi kinds                                           # supported agent kinds for --kind
 herdr-axi read <target> [--source S] [--lines N] [--full] # agent status + pane content, merged
+herdr-axi pane read <pane-id> [--source S] [--lines N] [--full] # terminal output from any pane
 herdr-axi dispatch <name> --kind <k> --prompt "<text>" [--workspace <id>] [--no-wait]         # split a pane, start, prompt - one call
 herdr-axi dispatch-workspace <name> --kind <k> --prompt "<text>" [--label <text>] [--no-wait] # new workspace, start, prompt - one call
 herdr-axi settle <name>... [--all] [--timeout <ms>]       # block until each agent settles, race-safe
@@ -40,7 +41,7 @@ One call returns the session's workspaces, every live pane, and live agents, plu
 
 ## read <target>
 
-One call combines live agent status with pane content. `<target>` is a live agent name or pane ID. Read narrow first: the default is `--source recent-unwrapped --lines 120`, truncated to 1500 chars, with a `size` field only when it actually was truncated - that fact is certain, since the tool did the cutting itself.
+One call combines live agent status with pane content. `<target>` is a registered live agent name or its pane ID. Read narrow first: the default is `--source recent-unwrapped --lines 120`, truncated to 1500 chars, with a `size` field only when it actually was truncated - that fact is certain, since the tool did the cutting itself.
 
 `--full` and `--lines` are independent caps, not two layers of one: `--full` lifts only the 1500-character truncation, `--lines <N>` only widens the scrollback requested. Clearing one leaves the other in place - `--full` alone can still start mid-answer if the answer began further back than the requested `--lines` reached.
 
@@ -50,6 +51,12 @@ One call combines live agent status with pane content. `<target>` is a live agen
 - `--via-file` only when the pane is genuinely frozen on the alternate screen AND the body is otherwise already complete (not truncated, `--full` not already in use) - it asks the agent to write Markdown to a file and reads that back, the one mutating path in `read`.
 
 An `alt_screen` field is a fact about the pane, not a sign the body is missing content - a pane can report it while `--full` already returned the complete body. Do not widen or reach for `--via-file` on its presence alone; act only on what `help[]` recommends.
+
+## pane read <pane-id>
+
+Read terminal output from any live pane, including one without a registered agent. Use an explicit pane ID from `panes[]` in the home view. The default is `--source visible --lines 120`, which reads the current screen. Use `--source recent-unwrapped` for scrollback without soft wrapping. Output includes `pane`, `source`, `lines`, and `body`, but no agent status.
+
+The body is truncated to 1500 characters by default. `size` and a runnable `--full` hint appear only when truncation occurs. `--full` lifts the character cap; `--lines` controls how many terminal rows Herdr returns. `pane read` has no `--via-file` because that option prompts a registered agent.
 
 ## dispatch <name> --kind <k> --prompt "<text>"
 
@@ -105,4 +112,4 @@ Run when `herdr-axi` output looks wrong or a herdr upgrade is suspected. Exit 1 
 
 ## Safety
 
-Use explicit pane IDs with `pane rename`, `pane send-text`, and `pane send-keys`. `dispatch` targets the caller's pane unless `--workspace <id>` selects another workspace. Inspect a `blocked` status before responding; use `pane send-keys` for an approval dialog rather than `prompt`.
+Use explicit pane IDs with `pane read`, `pane rename`, `pane send-text`, and `pane send-keys`. `dispatch` targets the caller's pane unless `--workspace <id>` selects another workspace. Inspect a `blocked` status before responding; use `pane send-keys` for an approval dialog rather than `prompt`.

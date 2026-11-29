@@ -26,6 +26,7 @@ usage:
   herdr-axi dispatch-workspace <name> --kind <k> --prompt "<text>"   workspace, start, prompt, one call
   herdr-axi prompt <target> "<text>" [--wait]   send a follow-up message to an existing agent
   herdr-axi pane rename <pane-id> <label>   rename a pane
+  herdr-axi pane read <pane-id>   read terminal output from any pane
   herdr-axi pane close <pane-id>   close a pane
   herdr-axi workspace close <workspace-id>   close a workspace
   herdr-axi tab close <tab-id>   close a tab
@@ -136,11 +137,30 @@ function paneHelp() {
 
 usage:
   herdr-axi pane rename <pane-id> <label>
+  herdr-axi pane read <pane-id> [--source S] [--lines N] [--full]
   herdr-axi pane close <pane-id>
   herdr-axi pane send-text <pane-id> "<text>"
   herdr-axi pane send-keys <pane-id> <key>...
 
 flags:
+  --help                         this text
+
+exit: 0 success, 1 error, 2 usage error.
+`;
+}
+
+const PANE_READ_FLAGS = ['--source', '--lines', '--full', '--help'];
+
+function paneReadHelp() {
+  return `herdr-axi pane read <pane-id> - read terminal output from any pane
+
+usage:
+  herdr-axi pane read <pane-id> [--source S] [--lines N] [--full]
+
+flags:
+  --source {visible,recent,recent-unwrapped,detection}   default visible
+  --lines <N>                    default ${DEFAULT_READ_LINES}
+  --full                         skip the ${herdr.BODY_CHAR_LIMIT}-character body truncation
   --help                         this text
 
 exit: 0 success, 1 error, 2 usage error.
@@ -455,6 +475,19 @@ function parsePaneRenameArgs(argv) {
     const usage = ['usage: herdr-axi pane rename <pane-id> <label>'];
     if (!opts.paneId) usageError('pane rename requires a pane ID', 'missing_pane_id', { help: usage });
     if (!opts.label) usageError('pane rename requires a label', 'missing_pane_label', { help: usage });
+  }
+  return opts;
+}
+
+function parsePaneReadArgs(argv) {
+  const spec = [
+    { flag: '--source', kind: 'enum', dest: 'source', values: READ_SOURCES, code: 'bad_source', default: 'visible' },
+    { flag: '--lines', kind: 'int', dest: 'lines', code: 'bad_lines', default: DEFAULT_READ_LINES },
+    { flag: '--full', kind: 'boolean', dest: 'full', default: false },
+  ];
+  const opts = parseFlags(argv, spec, { positionals: ['paneId'], validFlags: PANE_READ_FLAGS });
+  if (!opts.paneId && !opts.help) {
+    usageError('pane read requires a pane ID', 'missing_pane_id', { help: ['usage: herdr-axi pane read <pane-id>'] });
   }
   return opts;
 }
@@ -885,19 +918,31 @@ async function handlePane(argv) {
     return;
   }
   const command = argv[0];
-  if (!['rename', 'send-text', 'send-keys', 'close'].includes(command)) {
+  if (!['rename', 'read', 'send-text', 'send-keys', 'close'].includes(command)) {
     usageError(`unknown pane command ${argv[0]}`, 'unknown_pane_command', {
       help: ['Run `herdr-axi pane --help` for pane commands'],
     });
   }
   const parse = {
     rename: parsePaneRenameArgs,
+    read: parsePaneReadArgs,
     'send-text': parsePaneSendTextArgs,
     'send-keys': parsePaneSendKeysArgs,
     close: (args) => parseCloseArgs(args, 'pane'),
   }[command];
   const opts = parse(argv.slice(1));
-  if (opts.help) { process.stdout.write(paneHelp()); return; }
+  if (opts.help) { process.stdout.write(command === 'read' ? paneReadHelp() : paneHelp()); return; }
+
+  if (command === 'read') {
+    let body;
+    try {
+      body = herdr.fetchPaneRead(opts.paneId, { source: opts.source, lines: opts.lines });
+    } catch (err) {
+      reportOrRethrow(err);
+    }
+    process.stdout.write(`${herdr.renderPaneRead(opts.paneId, body, opts)}\n`);
+    return;
+  }
 
   try {
     if (command === 'rename') herdr.fetchPaneRename(opts.paneId, opts.label);

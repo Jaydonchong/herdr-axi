@@ -43,13 +43,14 @@ The socket `PaneReadResult` requires `pane_id`, `workspace_id`, `tab_id`, `sourc
 The CLI returns only terminal text, so a wrapper using the CLI cannot inspect the socket result's `truncated` field.
 The socket error response has an `error` object with string `code` and `message`; the schema does not enumerate error codes.
 
-## Implication for `herdr-axi read`
+## `herdr-axi` implementation
 
-Today, `herdr-axi read <target>` calls `herdr agent get` before `herdr agent read`.
-That makes an unregistered pane fail before its terminal output is read.
-The proposed feature can keep the existing agent path, then use `herdr pane read <pane-id>` when agent lookup returns `agent_not_found` for an explicit pane ID.
-The pane-only result should include the pane ID and terminal body, while omitting agent-only `kind` and `status` fields.
-`--via-file` requires a registered agent because it sends that agent a prompt; a pane-only read should reject it.
-Keep Herdr's `pane_not_found` or other error code when the pane read fails, rather than treating every failed agent lookup as a valid pane.
+`herdr-axi pane read <pane-id>` invokes Herdr's pane read without looking up an agent.
+It defaults to `--source visible --lines 120` and returns TOON fields `pane`, `source`, `lines`, `body`, and `help`.
+When its 1500-character body limit truncates output, it also returns `size` and a runnable `--full` hint.
+`--full` lifts the character limit; `--lines` independently controls the rows requested from Herdr.
+`herdr-axi read <target>` retains its agent status and pane content behavior for registered agents.
+The pane-only command has no `--via-file` flag because that option sends a prompt to a registered agent.
+Herdr pane read errors retain Herdr's error code in the structured TOON error response.
 
 Sources: [Socket API](https://herdr.dev/tui/docs/socket-api/), [CLI reference](https://herdr.dev/tui/docs/cli-reference/), and the installed Herdr `0.8.2` schema generated with `herdr api schema --output`.

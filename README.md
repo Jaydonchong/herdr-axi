@@ -11,6 +11,7 @@ A token-lean **Agent Experience Interface (AXI)** over the `herdr` binary: a sma
 - `herdr-axi` (bare) - the `home` view: workspaces, panes, agents, counts, and an attention line.
 - `herdr-axi kinds` - lists the supported agent kinds for `--kind`.
 - `herdr-axi read <target>` - merges `herdr agent get` (status) and `herdr agent read` (pane text) into one document.
+- `herdr-axi pane read <pane-id>` - reads terminal output from any pane, including panes without a registered agent; defaults to the visible screen.
 - `herdr-axi dispatch <name> --kind <k> --prompt <text>` - splits a pane, starts an agent, and prompts it in one call.
 - `herdr-axi pane rename <pane-id> <label>` - renames the specified pane.
 - `herdr-axi pane close <pane-id>` - closes the specified pane.
