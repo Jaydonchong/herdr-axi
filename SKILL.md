@@ -3,7 +3,7 @@ name: herdr-axi
 description: >-
   Drive Herdr through the herdr-axi CLI, a token-lean wrapper that collapses the herdr discovery
   and dispatch rituals into single calls (home view, kinds, read, dispatch, dispatch-workspace,
-  settle, prompt, pane read, pane rename, doctor). Use when herdr-axi is installed and on PATH.
+  settle, prompt, pane open, pane read, pane rename, doctor). Use when herdr-axi is installed and on PATH.
   Session operations require HERDR_ENV=1.
 ---
 
@@ -20,6 +20,7 @@ herdr-axi                                                 # home: workspaces, ag
 herdr-axi kinds                                           # supported agent kinds for --kind
 herdr-axi read <target> [--source S] [--lines N] [--full] # agent status + pane content, merged
 herdr-axi pane read <pane-id> [--source S] [--lines N] [--full] # terminal output from any pane
+herdr-axi pane open [--workspace <id>] [--direction right|down] [--cwd <path>] # open a pane without an agent
 herdr-axi dispatch <name> --kind <k> --prompt "<text>" [--workspace <id>] [--no-wait]         # split a pane, start, prompt - one call
 herdr-axi dispatch-workspace <name> --kind <k> --prompt "<text>" [--label <text>] [--no-wait] # new workspace, start, prompt - one call
 herdr-axi settle <name>... [--all] [--timeout <ms>]       # block until each agent settles, race-safe
@@ -57,6 +58,12 @@ An `alt_screen` field is a fact about the pane, not a sign the body is missing c
 Read terminal output from any live pane, including one without a registered agent. Use an explicit pane ID from `panes[]` in the home view. The default is `--source visible --lines 120`, which reads the current screen. Use `--source recent-unwrapped` for scrollback without soft wrapping. Output includes `pane`, `source`, `lines`, and `body`, but no agent status.
 
 The body is truncated to 1500 characters by default. `size` and a runnable `--full` hint appear only when truncation occurs. `--full` lifts the character cap; `--lines` controls how many terminal rows Herdr returns. `pane read` has no `--via-file` because that option prompts a registered agent.
+
+## pane open
+
+`herdr-axi pane open` splits beside the caller's pane without starting an agent and returns the new pane ID. It chooses `right` or `down` from the target pane's width; use `--direction` to override. The new pane starts in the caller's cwd unless `--cwd` is given, and the split does not take focus.
+
+Use `--workspace <id>` to split the active pane in an existing workspace instead. The direction is then chosen from that workspace's target pane. Use the returned ID with `pane read`, `pane send-text`, or `pane rename`.
 
 ## dispatch <name> --kind <k> --prompt "<text>"
 

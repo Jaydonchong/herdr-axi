@@ -26,6 +26,7 @@ usage:
   herdr-axi dispatch-workspace <name> --kind <k> --prompt "<text>"   workspace, start, prompt, one call
   herdr-axi prompt <target> "<text>" [--wait]   send a follow-up message to an existing agent
   herdr-axi pane rename <pane-id> <label>   rename a pane
+  herdr-axi pane open [--workspace <id>]   open a pane without starting an agent
   herdr-axi pane read <pane-id>   read terminal output from any pane
   herdr-axi pane close <pane-id>   close a pane
   herdr-axi workspace close <workspace-id>   close a workspace
@@ -137,12 +138,31 @@ function paneHelp() {
 
 usage:
   herdr-axi pane rename <pane-id> <label>
+  herdr-axi pane open [--workspace <id>] [--direction right|down] [--cwd <path>]
   herdr-axi pane read <pane-id> [--source S] [--lines N] [--full]
   herdr-axi pane close <pane-id>
   herdr-axi pane send-text <pane-id> "<text>"
   herdr-axi pane send-keys <pane-id> <key>...
 
 flags:
+  --help                         this text
+
+exit: 0 success, 1 error, 2 usage error.
+`;
+}
+
+const PANE_OPEN_FLAGS = ['--workspace', '--direction', '--cwd', '--help'];
+
+function paneOpenHelp() {
+  return `herdr-axi pane open - split a pane without starting an agent
+
+usage:
+  herdr-axi pane open [--workspace <id>] [--direction right|down] [--cwd <path>]
+
+flags:
+  --workspace <id>               split the active pane in this workspace; default: caller's pane
+  --direction {right,down}       default: chosen from the target pane's width
+  --cwd <path>                   default: caller's cwd
   --help                         this text
 
 exit: 0 success, 1 error, 2 usage error.
@@ -479,6 +499,19 @@ function parsePaneRenameArgs(argv) {
   return opts;
 }
 
+function parsePaneOpenArgs(argv) {
+  const spec = [
+    { flag: '--workspace', kind: 'value', dest: 'workspace', default: null },
+    { flag: '--direction', kind: 'enum', dest: 'direction', values: DISPATCH_DIRECTIONS, code: 'bad_direction', default: null },
+    { flag: '--cwd', kind: 'value', dest: 'cwd', default: undefined },
+  ];
+  const opts = parseFlags(argv, spec, { validFlags: PANE_OPEN_FLAGS });
+  if (!opts.help && opts.workspace === '') {
+    usageError('pane open --workspace cannot be empty', 'empty_workspace', { help: ['usage: herdr-axi pane open [--workspace <id>]'] });
+  }
+  return { ...opts, cwd: opts.cwd !== undefined ? opts.cwd : process.cwd() };
+}
+
 function parsePaneReadArgs(argv) {
   const spec = [
     { flag: '--source', kind: 'enum', dest: 'source', values: READ_SOURCES, code: 'bad_source', default: 'visible' },
@@ -610,8 +643,8 @@ async function handleRead(argv) {
   process.stdout.write(`${text}\n`);
 }
 
-// Acquires the target pane by splitting the caller's own pane (dispatch's
-// scope): resolves --direction (explicit, or chosen from the caller pane's
+// Acquires the target pane by splitting the caller's own pane (dispatch and
+// pane open): resolves --direction (explicit, or chosen from the caller pane's
 // width) then splits. Returns the contract runDispatch shares with
 // acquirePaneViaWorkspace: { pane, direction }.
 function acquirePaneViaSplit(opts) {
@@ -723,7 +756,7 @@ function acquirePaneViaWorkspace(opts) {
 }
 
 // Acquires the target pane by splitting an EXISTING workspace's active-tab
-// pane (dispatch --workspace's scope), unlike acquirePaneViaSplit (the
+// pane (dispatch/pane open --workspace), unlike acquirePaneViaSplit (the
 // caller's own pane) or acquirePaneViaWorkspace (a brand-new workspace).
 // Resolves --direction, when not given explicitly, from the RESOLVED TARGET
 // pane's own layout rather than the caller's HERDR_PANE_ID pane: the target
@@ -918,20 +951,31 @@ async function handlePane(argv) {
     return;
   }
   const command = argv[0];
-  if (!['rename', 'read', 'send-text', 'send-keys', 'close'].includes(command)) {
+  if (!['rename', 'open', 'read', 'send-text', 'send-keys', 'close'].includes(command)) {
     usageError(`unknown pane command ${argv[0]}`, 'unknown_pane_command', {
       help: ['Run `herdr-axi pane --help` for pane commands'],
     });
   }
   const parse = {
     rename: parsePaneRenameArgs,
+    open: parsePaneOpenArgs,
     read: parsePaneReadArgs,
     'send-text': parsePaneSendTextArgs,
     'send-keys': parsePaneSendKeysArgs,
     close: (args) => parseCloseArgs(args, 'pane'),
   }[command];
   const opts = parse(argv.slice(1));
-  if (opts.help) { process.stdout.write(command === 'read' ? paneReadHelp() : paneHelp()); return; }
+  if (opts.help) {
+    process.stdout.write(command === 'open' ? paneOpenHelp() : command === 'read' ? paneReadHelp() : paneHelp());
+    return;
+  }
+
+  if (command === 'open') {
+    const acquirePane = opts.workspace ? acquirePaneViaWorkspaceSplit : acquirePaneViaSplit;
+    const { pane, direction } = acquirePane(opts);
+    process.stdout.write(`${herdr.toon.serialize({ pane, direction, status: 'opened' })}\n`);
+    return;
+  }
 
   if (command === 'read') {
     let body;
