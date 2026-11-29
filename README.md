@@ -11,11 +11,16 @@ A token-lean **Agent Experience Interface (AXI)** over the `herdr` binary: a sma
 - `herdr-axi` (bare) - the `home` view: workspaces, panes, agents, counts, and an attention line.
 - `herdr-axi kinds` - lists the supported agent kinds for `--kind`.
 - `herdr-axi read <target>` - merges `herdr agent get` (status) and `herdr agent read` (pane text) into one document.
-- `herdr-axi pane read <pane-id>` - reads terminal output from any pane, including panes without a registered agent; defaults to the visible screen.
-- `herdr-axi pane open [--workspace <id>]` - splits a pane and returns its ID without starting an agent.
 - `herdr-axi dispatch <name> --kind <k> --prompt <text>` - splits a pane, starts an agent, and prompts it in one call.
+- `herdr-axi dispatch-workspace <name> --kind <k> --prompt <text>` - creates a workspace, starts an agent, and prompts it.
+- `herdr-axi prompt <target> <text>` - sends a follow-up message to an existing agent.
+- `herdr-axi settle <name>...` - waits for agents to reach a settled state.
+- `herdr-axi pane open [--workspace <id>]` - splits a pane and returns its ID without starting an agent.
+- `herdr-axi pane read <pane-id>` - reads terminal output from any pane, including panes without a registered agent; defaults to the visible screen.
 - `herdr-axi pane rename <pane-id> <label>` - renames the specified pane.
 - `herdr-axi pane close <pane-id>` - closes the specified pane.
+- `herdr-axi pane send-text <pane-id> <text>` - sends literal text to a pane.
+- `herdr-axi pane send-keys <pane-id> <key>...` - sends key presses to a pane.
 - `herdr-axi workspace close <workspace-id>` - closes the specified workspace.
 - `herdr-axi tab close <tab-id>` - closes the specified tab.
 - `herdr-axi doctor` - checks the installed `herdr` version and API schema hash against what this tool was built against.

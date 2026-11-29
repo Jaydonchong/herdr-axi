@@ -27,14 +27,17 @@ exit/error reporting. `lib/herdr.mjs` owns everything that talks to `herdr` or p
 every exported `fetch*`/`unwrap*`/`render*` function in it is unit-testable with no live `herdr`
 session. Keep new logic in `lib/herdr.mjs`; keep the bin script to wiring.
 
-## The four verbs, one shape
+## Command paths
 
-Every command follows: **fetch** (shell out to `herdr`, or read a fixture) -> **unwrap** (pull
-the field(s) that matter off `herdr`'s JSON envelope, throw a structured `HerdrAxiError` if the
-shape doesn't match) -> **render** (pure function, envelope-shaped input -> TOON string, no I/O).
+Commands fetch from `herdr` or a fixture, unwrap JSON envelopes when Herdr returns them, and
+render TOON on stdout. Pane and agent reads receive terminal text directly, so they have no
+envelope to unwrap.
 
 - `home` - `fetchSnapshot` -> `renderHome`.
 - `read <target>` - `fetchAgentGet`/`fetchAgentRead`(`Larger`)/`fetchViaFile` -> `renderRead`.
+- `pane read <pane-id>` - `fetchPaneRead` -> `renderPaneRead`, without an agent lookup.
+- `pane open` - `acquirePaneViaSplit` or `acquirePaneViaWorkspaceSplit` (bin script) -> TOON
+  containing the new pane ID and direction. It does not start an agent.
 - `dispatch` / `dispatch-workspace` - `acquirePaneViaSplit` / `acquirePaneViaWorkspace` (bin
   script) resolve a target pane by two different means, then both feed the **same** shared
   pipeline: `fetchAgentStart` -> `startAgentWhenReady` -> `fetchAgentPrompt` -> `renderDispatch`.
@@ -43,7 +46,8 @@ shape doesn't match) -> **render** (pure function, envelope-shaped input -> TOON
 - `doctor` - `fetchVersion`/`fetchSchemaHash` + `readExpectedVersion` -> `compareVersion` ->
   `renderDoctor`.
 
-Adding a fifth command means adding this same three-stage shape, not a new style.
+Other pane and workspace commands use the same fixture-injected fetches and structured TOON
+results.
 
 ## The fixture-injection seam
 
@@ -52,10 +56,9 @@ only shells out to the real `herdr` binary if that env var is unset. This is wha
 whole test suite run with **no live `herdr` session** - `lib/herdr.mjs`'s own header comment
 lists every current seam and its env var name; keep that comment current when you add one.
 
-When you add a new `fetch*`, follow the existing pattern exactly (e.g. `fetchWorkspaceCreate`
-mirrors `fetchPaneSplit`): same `fetchHerdrJson(args, envVar, genericMessage)` factory call,
-same structured-error-on-bad-shape `unwrap*` twin, same stderr-parsing for `herdr`'s real error
-code (never invent one).
+For a JSON-returning `fetch*`, follow `fetchPaneSplit`: use `fetchHerdrJson`, unwrap the
+expected shape, and preserve Herdr's error code. For a terminal-text read, follow
+`fetchPaneRead`: use `readTerminalOutput` and pass the text to a render function.
 
 ## Testing
 
