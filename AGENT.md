@@ -90,12 +90,10 @@ end of the file for exit-code/stderr-empty checks shared across commands.
 
 ## Companion skill
 
-`~/jaygents/skills/herdr-axi/SKILL.md` is the agent-facing usage doc (when to reach for this CLI
-instead of raw `herdr`, what each command replaces). It lives outside this repo, in `jaygents`,
-alongside a sibling `herdr` skill. When you add or change a command here, that skill's body
-needs the matching update - it is not generated from this repo, so update it by hand and confirm
-every command/flag you document against a real `--help` run of the built CLI (never trust a
-comment or this file's own text over the actual `--help` output).
+`SKILL.md` is the agent-facing usage doc (when to reach for this CLI instead of raw `herdr`,
+what each command replaces). Keep its command descriptions aligned with the implementation and
+confirm every command/flag it documents against a real `--help` run of the built CLI (never trust
+a comment or this file's own text over the actual `--help` output). This repository's `SKILL.md` is the canonical command guide.
 
 ## Global install
 
