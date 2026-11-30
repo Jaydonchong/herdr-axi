@@ -14,18 +14,22 @@ credits. This file is for navigating and extending the code.
 ## Layout
 
 ```
-herdr-axi              # the CLI entry point (CommonJS bin script, executable)
-lib/herdr.mjs           # all business logic: fetch* / unwrap* / render* functions (ESM)
-lib/toon.mjs            # vendored TOON serializer (do not reimplement TOON - see below)
-lib/herdr.test.mjs      # node --test suite for lib/herdr.mjs and CLI-level behavior
-fixtures/               # test fixtures - snapshot.json, home.golden, VERSION.txt
+herdr-axi                         # CommonJS executable shim
+src/controllers/cli.cjs           # argument parsing, command routing, stdout and exit codes
+src/handlers/herdr.mjs            # application logic and Herdr result shaping
+src/adapters/herdr-cli.mjs        # process invocation for the herdr CLI
+util/toon.mjs                     # vendored TOON serializer
+lib/herdr.mjs                     # compatibility re-export for tests and local imports
+lib/herdr.test.mjs                # node --test suite for handlers and CLI behavior
+fixtures/                         # test fixtures - snapshot.json, home.golden, VERSION.txt
 ```
 
-Two-file split, not accidental: `herdr-axi` (CommonJS, dynamic `import()` of the ESM lib - see
-its own header comment for why) owns argument parsing, the command router, and process
-exit/error reporting. `lib/herdr.mjs` owns everything that talks to `herdr` or produces output -
-every exported `fetch*`/`unwrap*`/`render*` function in it is unit-testable with no live `herdr`
-session. Keep new logic in `lib/herdr.mjs`; keep the bin script to wiring.
+The root executable stays CommonJS and delegates to the controller so the command remains
+compatible with Node versions that do not auto-detect an extensionless ESM entry point.
+Controllers own command parsing, routing, and process output. Handlers own application behavior
+and Herdr result shaping. The Herdr CLI adapter owns child-process invocation and captured stdio;
+handlers use it for every call to the Herdr binary.
+Keep TOON serialization in `util/toon.mjs`; do not reimplement the vendored serializer.
 
 ## Command paths
 
@@ -36,10 +40,10 @@ envelope to unwrap.
 - `home` - `fetchSnapshot` -> `renderHome`.
 - `read <target>` - `fetchAgentGet`/`fetchAgentRead`(`Larger`)/`fetchViaFile` -> `renderRead`.
 - `pane read <pane-id>` - `fetchPaneRead` -> `renderPaneRead`, without an agent lookup.
-- `pane open` - `acquirePaneViaSplit` or `acquirePaneViaWorkspaceSplit` (bin script) -> TOON
+- `pane open` - `acquirePaneViaSplit` or `acquirePaneViaWorkspaceSplit` (CLI controller) -> TOON
   containing the new pane ID and direction. It does not start an agent.
-- `dispatch` / `dispatch-workspace` - `acquirePaneViaSplit` / `acquirePaneViaWorkspace` (bin
-  script) resolve a target pane by two different means, then both feed the **same** shared
+- `dispatch` / `dispatch-workspace` - `acquirePaneViaSplit` / `acquirePaneViaWorkspace` (CLI
+  controller) resolve a target pane by two different means, then both feed the **same** shared
   pipeline: `fetchAgentStart` -> `startAgentWhenReady` -> `fetchAgentPrompt` -> `renderDispatch`.
   `renderDispatch` takes an already-resolved pane id string, never a raw envelope (a layer-
   boundary rule - see `packs/writing/integration.md`'s ABS-2 if you use `/code-loop` here).
@@ -51,9 +55,9 @@ results.
 
 ## The fixture-injection seam
 
-Every `fetch*` function in `lib/herdr.mjs` reads its own `HERDR_AXI_<NAME>` env var first and
+Every `fetch*` function in `src/handlers/herdr.mjs` reads its own `HERDR_AXI_<NAME>` env var first and
 only shells out to the real `herdr` binary if that env var is unset. This is what lets the
-whole test suite run with **no live `herdr` session** - `lib/herdr.mjs`'s own header comment
+whole test suite run with **no live `herdr` session** - `src/handlers/herdr.mjs`'s own header comment
 lists every current seam and its env var name; keep that comment current when you add one.
 
 For a JSON-returning `fetch*`, follow `fetchPaneSplit`: use `fetchHerdrJson`, unwrap the
@@ -74,14 +78,14 @@ end of the file for exit-code/stderr-empty checks shared across commands.
 
 ## Conventions this repo has already settled
 
-- **TOON only, on stdout.** Every render function returns a TOON string via `lib/toon.mjs`'s
+- **TOON only, on stdout.** Every render function returns a TOON string via `util/toon.mjs`'s
   `serialize()`. Never print raw JSON to the caller.
-- **stderr carries progress only, and this tool emits none** (see the bin script's own header
+- **stderr carries progress only, and this tool emits none** (see the controller's own header
   comment for the full AXI contract: exit 0/1/2, stdout carries errors too).
 - **Domain types cross layer boundaries, not envelopes.** A `render*` function never unwraps a
-  raw `herdr` envelope itself - unwrapping happens in `lib/herdr.mjs`'s `unwrap*` functions, and
+  raw `herdr` envelope itself - unwrapping happens in `src/handlers/herdr.mjs`'s `unwrap*` functions, and
   what crosses into a `render*` function is the already-extracted value.
-- **`lib/toon.mjs` is vendored, not reimplemented.** It was copied in from `~/jaygents/bin/lib/toon.mjs`
+- **`util/toon.mjs` is vendored, not reimplemented.** It was copied in from `~/jaygents/bin/lib/toon.mjs`
   when this repo was extracted from jaygents (see git history at the initial commit) - if a bug
   is found in it, consider whether the fix belongs upstream too; do not fork its behavior here
   without a reason specific to this tool.

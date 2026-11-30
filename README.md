@@ -113,5 +113,5 @@ Built on the [AXI (Agent eXperience Interface)](https://axi.md/) design principl
 `herdr-axi` is an independent implementation of those principles for the `herdr` CLI; it is not
 part of the AXI project itself.
 
-`lib/toon.mjs` is a vendored TOON serializer, carried over unmodified from its originating
+`util/toon.mjs` is a vendored TOON serializer, carried over unmodified from its originating
 project.
