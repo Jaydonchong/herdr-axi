@@ -3,7 +3,7 @@ name: herdr-axi
 description: >-
   Drive Herdr through the herdr-axi CLI, a token-lean wrapper that collapses the herdr discovery
   and dispatch rituals into single calls (home view, kinds, read, dispatch, dispatch-workspace,
-  settle, prompt, pane open, pane read, pane rename, doctor). Use when herdr-axi is installed and on PATH.
+  settle, prompt, schedule, pane open, pane read, pane rename, doctor). Use when herdr-axi is installed and on PATH.
   Session operations require HERDR_ENV=1.
 ---
 
@@ -25,6 +25,7 @@ herdr-axi dispatch <name> --kind <k> --prompt "<text>" [--workspace <id>] [--no-
 herdr-axi dispatch-workspace <name> --kind <k> --prompt "<text>" [--label <text>] [--no-wait] # new workspace, start, prompt - one call
 herdr-axi settle <name>... [--all] [--timeout <ms>]       # block until each agent settles, race-safe
 herdr-axi prompt <target> "<text>" [--wait]               # follow-up message to an already-existing agent
+herdr-axi schedule <target> <seconds> "<text>"            # send a follow-up message after a delay
 herdr-axi pane rename <pane-id> <label>                    # rename a pane by explicit ID
 herdr-axi pane close <pane-id>                              # close a pane by explicit ID
 herdr-axi workspace close <workspace-id>                   # close a workspace by explicit ID
@@ -102,6 +103,10 @@ Give every `dispatch`/`dispatch-workspace` call after the first `--no-wait` - on
 Sends a follow-up message to an agent that already exists (`<target>` is a live agent name or pane ID, same as `read`). Use it to continue a conversation - `dispatch`/`dispatch-workspace` only ever create a new agent, so a prompt to one already running belongs here, not there.
 
 Without `--wait`, reports `status: "sent, not waited for"` immediately. With `--wait`, waits for the agent to settle and reports the same `idle`/`done`/`blocked` status `dispatch` does, with a `waiting_on` headline on a blocked settle. `prompt` never folds in a read of the pane afterward - run `herdr-axi read <target>` for that, which the command's own `help[]` line always points at.
+
+## schedule <target> <seconds> "<text>"
+
+Schedules one follow-up prompt for a live Herdr agent. The command returns immediately; a detached local worker waits the requested number of seconds, then sends the prompt. The worker does not survive a machine restart, and delivery fails if the target agent is no longer available when the delay ends.
 
 ## pane rename
 

@@ -28,5 +28,6 @@ export {
   renderDispatch,
 } from './dispatch.mjs';
 export * from './prompt.mjs';
+export * from './schedule.mjs';
 export * from './settle.mjs';
 export * from './doctor.mjs';

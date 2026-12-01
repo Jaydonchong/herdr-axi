@@ -18,6 +18,7 @@ const controllers = {
   reads: require('./commands/reads.cjs'),
   dispatch: require('./commands/dispatch.cjs'),
   prompt: require('./commands/prompt.cjs'),
+  schedule: require('./commands/schedule.cjs'),
   pane: require('./commands/pane.cjs'),
   resources: require('./commands/resources.cjs'),
   settle: require('./commands/settle.cjs'),
@@ -35,6 +36,7 @@ usage:
   herdr-axi dispatch <name> --kind <k> --prompt "<text>"   split, start, prompt, one call
   herdr-axi dispatch-workspace <name> --kind <k> --prompt "<text>"   workspace, start, prompt, one call
   herdr-axi prompt <target> "<text>" [--wait]   send a follow-up message to an existing agent
+  herdr-axi schedule <target> <seconds> "<text>"   send a follow-up message after a delay
   herdr-axi pane rename <pane-id> <label>   rename a pane
   herdr-axi pane open [--workspace <id>]   open a pane without starting an agent
   herdr-axi pane read <pane-id>   read terminal output from any pane
@@ -245,6 +247,7 @@ async function main() {
   controllers.reads.configure(context);
   controllers.dispatch.configure(context);
   controllers.prompt.configure({ ...context, resolveWaitingOn: controllers.dispatch.resolveWaitingOn });
+  controllers.schedule.configure(context);
   controllers.pane.configure({
     ...context,
     acquirePaneViaSplit: controllers.dispatch.acquirePaneViaSplit,
@@ -277,6 +280,11 @@ async function main() {
 
   if (process.argv[2] === 'prompt') {
     await controllers.prompt.handlePrompt(process.argv.slice(3));
+    return;
+  }
+
+  if (process.argv[2] === 'schedule') {
+    await controllers.schedule.handleSchedule(process.argv.slice(3));
     return;
   }
 

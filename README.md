@@ -14,6 +14,7 @@ A token-lean **Agent Experience Interface (AXI)** over the `herdr` binary: a sma
 - `herdr-axi dispatch <name> --kind <k> --prompt <text>` - splits a pane, starts an agent, and prompts it in one call.
 - `herdr-axi dispatch-workspace <name> --kind <k> --prompt <text>` - creates a workspace, starts an agent, and prompts it.
 - `herdr-axi prompt <target> <text>` - sends a follow-up message to an existing agent.
+- `herdr-axi schedule <target> <seconds> <text>` - sends a follow-up message after a delay.
 - `herdr-axi settle <name>...` - waits for agents to reach a settled state.
 - `herdr-axi pane open [--workspace <id>]` - splits a pane and returns its ID without starting an agent.
 - `herdr-axi pane read <pane-id>` - reads terminal output from any pane, including panes without a registered agent; defaults to the visible screen.
