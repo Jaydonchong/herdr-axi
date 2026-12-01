@@ -14,23 +14,29 @@ credits. This file is for navigating and extending the code.
 ## Layout
 
 ```
-herdr-axi                         # CommonJS executable shim
-src/controllers/cli.cjs           # argument parsing, command routing, stdout and exit codes
-src/handlers/herdr.mjs            # application logic and Herdr result shaping
-src/adapters/herdr-cli.mjs        # process invocation for the herdr CLI
-util/toon.mjs                     # vendored TOON serializer
-lib/herdr.mjs                     # compatibility re-export for tests and local imports
-lib/herdr.test.mjs                # node --test suite for handlers and CLI behavior
-fixtures/                         # test fixtures - snapshot.json, home.golden, VERSION.txt
+herdr-axi                            # CommonJS executable shim
+src/controllers/main.cjs             # bootstrap, top-level routing, and shared CLI behavior
+src/controllers/commands/            # command-group controllers
+src/handlers/                        # one use-case module per handler
+src/adapters/herdr-cli.mjs           # process invocation and Herdr CLI response handling
+util/toon.mjs                        # vendored TOON serializer
+lib/herdr.mjs                        # compatibility re-exports
+lib/herdr.test.mjs                   # node --test suite
+fixtures/                            # test fixtures
 ```
 
-The root executable stays CommonJS and delegates to the controller so the command remains
-compatible with Node versions that do not auto-detect an extensionless ESM entry point.
-Controllers own command parsing, routing, and process output. Handlers own application behavior
-and Herdr result shaping. The Herdr CLI adapter owns child-process invocation and captured stdio;
-handlers use it for every call to the Herdr binary.
-Keep TOON serialization in `util/toon.mjs`; do not reimplement the vendored serializer.
+The root executable stays CommonJS and delegates to `src/controllers/main.cjs` so the command
+remains compatible with Node versions that do not auto-detect an extensionless ESM entry point.
+The main controller bootstraps the handler modules and routes root commands. Command-group
+controllers in `src/controllers/commands/` own command flags, help, and output flow
+(`kinds`, `reads`, `dispatch`, `prompt`, `pane`, `resources`, `settle`, and `doctor`). Handlers
+are split by use case:
+`home`, `kinds`, `read`, `dispatch`, `prompt`, `pane`, `workspace`, `close-resource`, `settle`,
+and `doctor`. The Herdr CLI adapter owns child-process invocation and captured stdio.
 
+`src/handlers/herdr.mjs` is the compatibility aggregator for existing imports. Put new handler
+logic in the corresponding use-case module and export it through that aggregator when callers
+need the shared handler surface.
 ## Command paths
 
 Commands fetch from `herdr` or a fixture, unwrap JSON envelopes when Herdr returns them, and
@@ -40,10 +46,11 @@ envelope to unwrap.
 - `home` - `fetchSnapshot` -> `renderHome`.
 - `read <target>` - `fetchAgentGet`/`fetchAgentRead`(`Larger`)/`fetchViaFile` -> `renderRead`.
 - `pane read <pane-id>` - `fetchPaneRead` -> `renderPaneRead`, without an agent lookup.
-- `pane open` - `acquirePaneViaSplit` or `acquirePaneViaWorkspaceSplit` (CLI controller) -> TOON
+- `pane open` - `acquirePaneViaSplit` or `acquirePaneViaWorkspaceSplit` (`commands/pane.cjs`) ->
+  TOON
   containing the new pane ID and direction. It does not start an agent.
-- `dispatch` / `dispatch-workspace` - `acquirePaneViaSplit` / `acquirePaneViaWorkspace` (CLI
-  controller) resolve a target pane by two different means, then both feed the **same** shared
+- `dispatch` / `dispatch-workspace` - `acquirePaneViaSplit` / `acquirePaneViaWorkspace` (`commands/dispatch.cjs`) resolve a
+  target pane by two different means, then both feed the **same** shared
   pipeline: `fetchAgentStart` -> `startAgentWhenReady` -> `fetchAgentPrompt` -> `renderDispatch`.
   `renderDispatch` takes an already-resolved pane id string, never a raw envelope (a layer-
   boundary rule - see `packs/writing/integration.md`'s ABS-2 if you use `/code-loop` here).
@@ -55,10 +62,10 @@ results.
 
 ## The fixture-injection seam
 
-Every `fetch*` function in `src/handlers/herdr.mjs` reads its own `HERDR_AXI_<NAME>` env var first and
-only shells out to the real `herdr` binary if that env var is unset. This is what lets the
-whole test suite run with **no live `herdr` session** - `src/handlers/herdr.mjs`'s own header comment
-lists every current seam and its env var name; keep that comment current when you add one.
+Herdr operations in `src/handlers/*.mjs` read their own `HERDR_AXI_<NAME>` env var first and
+only shell out to the real `herdr` binary if that env var is unset. This is what lets the
+whole test suite run with **no live `herdr` session**. Keep each operation's fixture seam and
+environment variable name aligned when adding a new Herdr call.
 
 For a JSON-returning `fetch*`, follow `fetchPaneSplit`: use `fetchHerdrJson`, unwrap the
 expected shape, and preserve Herdr's error code. For a terminal-text read, follow
@@ -83,7 +90,7 @@ end of the file for exit-code/stderr-empty checks shared across commands.
 - **stderr carries progress only, and this tool emits none** (see the controller's own header
   comment for the full AXI contract: exit 0/1/2, stdout carries errors too).
 - **Domain types cross layer boundaries, not envelopes.** A `render*` function never unwraps a
-  raw `herdr` envelope itself - unwrapping happens in `src/handlers/herdr.mjs`'s `unwrap*` functions, and
+  raw `herdr` envelope itself - unwrapping happens in the relevant handler module's `unwrap*` functions, and
   what crosses into a `render*` function is the already-extracted value.
 - **`util/toon.mjs` is vendored, not reimplemented.** It was copied in from `~/jaygents/bin/lib/toon.mjs`
   when this repo was extracted from jaygents (see git history at the initial commit) - if a bug

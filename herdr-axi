@@ -2,4 +2,4 @@
 'use strict';
 
 // Keep the root executable CommonJS for the supported Node versions.
-require('./src/controllers/cli.cjs');
+require('./src/controllers/main.cjs');
