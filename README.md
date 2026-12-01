@@ -107,6 +107,12 @@ link with `command -v herdr-axi`.
 node --test lib/*.test.mjs
 ```
 
+Git hooks run `npm test` before commits and pushes. To enable the tracked hooks in a clone, run:
+
+```bash
+git config core.hooksPath .githooks
+```
+
 ## Credits
 
 Built on the [AXI (Agent eXperience Interface)](https://axi.md/) design principles by

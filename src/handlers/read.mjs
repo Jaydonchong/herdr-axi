@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { runHerdrCli } from '../adapters/herdr-cli.mjs';
 import { HerdrAxiError, herdrErrorHelp, parseHerdrError } from './errors.mjs';
+import { projectAgent } from './home.mjs';
 import { serialize } from '../../util/toon.mjs';
 
 export const BODY_CHAR_LIMIT = 1500;

@@ -165,7 +165,7 @@ export function startAgentWhenReady({
 // (idle, done, or blocked), race-safe against a status-only poll.
 // ---------------------------------------------------------------------------
 
-function computeSettleHelp(target, { status, waitingOn }) {
+export function computeSettleHelp(target, { status, waitingOn }) {
   if (status === 'blocked') {
     return waitingOn
       ? [`Run \`herdr-axi read ${target}\` for the full dialog`]

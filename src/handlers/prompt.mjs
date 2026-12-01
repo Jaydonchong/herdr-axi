@@ -2,6 +2,7 @@ import { fetchHerdrJson } from '../adapters/herdr-cli.mjs';
 import { HerdrAxiError } from './errors.mjs';
 import { serialize } from '../../util/toon.mjs';
 import { unwrapAgentGet } from './read.mjs';
+import { computeSettleHelp } from './dispatch.mjs';
 
 export function fetchAgentPrompt(name, text, { wait } = {}) {
   const args = ['agent', 'prompt', name, text];

@@ -64,7 +64,7 @@ function projectWorkspace(w) {
   return { id: w.workspace_id, label: w.label, tabs: w.tab_count, panes: w.pane_count };
 }
 
-function projectAgent(a) {
+export function projectAgent(a) {
   return { name: displayName(a), pane: a.pane_id, kind: a.agent, status: a.agent_status, cwd: a.cwd };
 }
 
